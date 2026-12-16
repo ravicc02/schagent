@@ -1,0 +1,31 @@
+{
+  "model": "gpt-6.2-sol",
+  "hello": "65",
+  "answer": "标题：Example Domain  \n首句：This domain is for use in documentation examples without needing permission.  \n链接：https://example.com/",
+  "calls": [
+    {
+      "name": "web_search",
+      "at": "2026-12-16T20:34:21.327Z",
+      "id": "call_7400290ceb394218a1019a6db9c553c8",
+      "input": {
+        "query": "Example Domain",
+        "site": "example.com",
+        "count": 5
+      },
+      "ms": 2028,
+      "source": "Serper",
+      "first": "https://example.com/"
+    },
+    {
+      "name": "web_fetch",
+      "at": "2026-12-16T20:34:31.455Z",
+      "id": "call_a5333a5a791f4eefaa0bb8522a696f86",
+      "input": {
+        "url": "https://example.com/"
+      },
+      "ms": 2342,
+      "status": 200,
+      "title": "Example Domain"
+    }
+  ]
+}

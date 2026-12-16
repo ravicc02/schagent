@@ -1,0 +1,52 @@
+{
+  "typescript": "5.9.3",
+  "thresholdExclusive": 20,
+  "results": [
+    {
+      "dir": "src",
+      "mainFiles": 15,
+      "referenceFiles": 77,
+      "mainSHA256": "11866a10ebfd2c0f96a2c5f35376ece43872a448c265749c324c9a84a54ee277",
+      "referenceSHA256": "b4c5c6f56aeaea8b5c0a353c56341c1275fa68a9e25654b8534d5aa31a2fc866",
+      "metrics": [
+        {
+          "key": "tokens",
+          "width": 12,
+          "covered": 191,
+          "total": 10740,
+          "percent": 1.7784
+        },
+        {
+          "key": "normalized",
+          "width": 25,
+          "covered": 236,
+          "total": 10740,
+          "percent": 2.1974
+        }
+      ]
+    },
+    {
+      "dir": "src/core",
+      "mainFiles": 3,
+      "referenceFiles": 11,
+      "mainSHA256": "909282638a3093d43411ae7b859639f6feba39b9c8224cd8ec1e82aabe2ad5b6",
+      "referenceSHA256": "c9208cda94d085d232451f39ef07613bbceba3f6137a17af119f04058d2d71de",
+      "metrics": [
+        {
+          "key": "tokens",
+          "width": 12,
+          "covered": 25,
+          "total": 2318,
+          "percent": 1.0785
+        },
+        {
+          "key": "normalized",
+          "width": 25,
+          "covered": 25,
+          "total": 2318,
+          "percent": 1.0785
+        }
+      ]
+    }
+  ]
+}
