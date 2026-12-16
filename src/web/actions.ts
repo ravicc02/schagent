@@ -10,17 +10,31 @@ function action<T>(
   schema: z.ZodType<T>,
   run: (input: T, signal: AbortSignal) => Promise<unknown>,
 ): Action {
+  const cache = new Map<string, { until: number; value: unknown }>()
   return {
     name,
     description,
     parameters: z.toJSONSchema(schema, { target: 'draft-7' }),
-    execute(input, signal) {
-      return run(schema.parse(input), signal)
+    async execute(input, signal) {
+      signal.throwIfAborted()
+      const parsed = schema.parse(input),
+        key = JSON.stringify(parsed)
+      const hit = cache.get(key)
+      if (hit && hit.until > Date.now()) return hit.value
+      const value = await run(parsed, signal)
+      if (cache.size >= 64) cache.clear()
+      cache.set(key, { until: Date.now() + 600000, value })
+      return value
     },
   }
 }
 const query = z.object({
   query: z.string().trim().min(1).max(400),
+  site: z
+    .string()
+    .regex(/^[a-z0-9.-]+$/i)
+    .max(253)
+    .optional(),
   count: z.number().int().min(1).max(10).optional(),
 })
 const listing = z.object({
@@ -88,17 +102,20 @@ export function extract(body: string, url: string, limit = 5000) {
     media: urls('img,video,source', 'src'),
   }
 }
-export function web(key: string) {
+export function web(
+  key: string,
+  send: (url: string, init: RequestInit) => Promise<Response> = fetch,
+) {
   const search = action(
     'web_search',
     'Find public web sources with a short search query. Returns titles, URLs and excerpts.',
     query,
-    async ({ query: q, count }, signal) => {
+    async ({ query: q, count, site }, signal) => {
       if (!key) throw new PublicError('Search is not configured')
-      const res = await fetch('https://google.serper.dev/search', {
+      const res = await send('https://google.serper.dev/search', {
         method: 'POST',
         headers: { 'X-API-KEY': key, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ q, num: count ?? 6 }),
+        body: JSON.stringify({ q: site ? q + ' site:' + site : q, num: count ?? 6 }),
         redirect: 'error',
         signal: AbortSignal.any([signal, AbortSignal.timeout(12000)]),
       })

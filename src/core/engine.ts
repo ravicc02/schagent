@@ -1,3 +1,4 @@
+import { assemble, type Section } from './context.js'
 import {
   Journal,
   PublicError,
@@ -55,7 +56,8 @@ export class Scope {
 type Settings = {
   model: Model
   scope?: Scope
-  instructions?: string[]
+  instructions?: Section[]
+  variables?: Record<string, string>
   steps?: number
   calls?: number
   ms?: number
@@ -83,6 +85,9 @@ export class Researcher {
   idle() {
     return this.#tail
   }
+  useModel(model: Model) {
+    this.settings = { ...this.settings, model }
+  }
   cancel() {
     this.#current?.abort()
   }
@@ -108,7 +113,14 @@ export class Researcher {
     const finish = (state: 'done' | 'cancelled' | 'failed') =>
       this.journal.write({ role: 'end', state, turn, step, at: Date.now() })
     try {
-      const system: Message = { role: 'system', text: instructions.join('\n') }
+      const system: Message = {
+        role: 'system',
+        text: assemble(instructions, {
+          ...this.settings.variables,
+          turn: String(turn),
+          date: new Date().toISOString().slice(0, 10),
+        }),
+      }
       if (system.text) {
         this.journal.write({ ...system, turn, step, at: Date.now() })
         history.unshift(system)
