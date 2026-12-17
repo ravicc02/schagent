@@ -4,47 +4,47 @@
   "results": [
     {
       "dir": "src",
-      "mainFiles": 15,
+      "mainFiles": 21,
       "referenceFiles": 77,
-      "mainSHA256": "11866a10ebfd2c0f96a2c5f35376ece43872a448c265749c324c9a84a54ee277",
+      "mainSHA256": "72fc20cdaa6446977e790ce669927437449158ad3d82a2c0f427a33053962b08",
       "referenceSHA256": "b4c5c6f56aeaea8b5c0a353c56341c1275fa68a9e25654b8534d5aa31a2fc866",
       "metrics": [
         {
           "key": "tokens",
           "width": 12,
-          "covered": 191,
-          "total": 10740,
-          "percent": 1.7784
+          "covered": 109,
+          "total": 8097,
+          "percent": 1.3462
         },
         {
           "key": "normalized",
           "width": 25,
-          "covered": 236,
-          "total": 10740,
-          "percent": 2.1974
+          "covered": 102,
+          "total": 8097,
+          "percent": 1.2597
         }
       ]
     },
     {
       "dir": "src/core",
-      "mainFiles": 3,
+      "mainFiles": 4,
       "referenceFiles": 11,
-      "mainSHA256": "909282638a3093d43411ae7b859639f6feba39b9c8224cd8ec1e82aabe2ad5b6",
+      "mainSHA256": "05481a941b9ba8e204f6fe02ae9218510bbda3cab56412b1b8caa98a39f6808a",
       "referenceSHA256": "c9208cda94d085d232451f39ef07613bbceba3f6137a17af119f04058d2d71de",
       "metrics": [
         {
           "key": "tokens",
           "width": 12,
           "covered": 25,
-          "total": 2318,
-          "percent": 1.0785
+          "total": 2647,
+          "percent": 0.9445
         },
         {
           "key": "normalized",
           "width": 25,
           "covered": 25,
-          "total": 2318,
-          "percent": 1.0785
+          "total": 2647,
+          "percent": 0.9445
         }
       ]
     }
