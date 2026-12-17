@@ -116,6 +116,7 @@ export class Agent {
     const history = this.journal.history()
     let step = 0,
       remaining = calls
+    let closing = false
     const seen = new Set<string>()
     const record = (message: Message) => {
       this.journal.write({ ...message, turn, step, at: Date.now() })
@@ -141,13 +142,30 @@ export class Agent {
         signal.throwIfAborted()
         step++
         const tools =
-          step < steps && remaining > 0 && deadline - Date.now() > 18000 ? this.scope.catalog() : []
+          !closing && step < steps && remaining > 0 && deadline - Date.now() > 18000
+            ? this.scope.catalog()
+            : []
+        const finalizing = !tools.length && step > 1
+        if (finalizing) {
+          record({
+            role: 'system',
+            text: closing
+              ? 'Additional tool requests were declined. Respond now with a text answer only, using the evidence already available.'
+              : 'Tool use has ended. Give the final answer now using available evidence, noting uncertainties. Do not call more tools.',
+          })
+        }
         const response = await model(history, tools, signal)
         signal.throwIfAborted()
         record({ ...response, role: 'assistant' })
         if (!response.calls.length) {
           if (!response.text.trim()) throw new PublicError('Empty model response')
-          if (reviewPrompt && seen.size && step < steps && deadline - Date.now() > 20000) {
+          if (
+            !finalizing &&
+            reviewPrompt &&
+            seen.size &&
+            step < steps &&
+            deadline - Date.now() > 20000
+          ) {
             step++
             record({
               role: 'system',
@@ -167,11 +185,16 @@ export class Agent {
           finish('done')
           return response.text.trim()
         }
-        if (!tools.length || response.calls.length > 32)
+        if (
+          response.calls.length > 32 ||
+          (!tools.length && (!finalizing || closing || step >= steps))
+        )
           throw new PublicError('Model exceeded turn budget')
+        // Pair every declined call with its id before the single remaining recovery attempt.
+        if (finalizing) closing = true
         for (const call of response.calls) {
           signal.throwIfAborted()
-          record(await this.scope.invoke(call, signal, seen, remaining-- > 0))
+          record(await this.scope.invoke(call, signal, seen, !closing && remaining-- > 0))
         }
       }
       throw new PublicError('Step limit')

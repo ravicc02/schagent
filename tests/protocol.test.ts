@@ -50,6 +50,77 @@ test('reject malformed command lines', () => {
   ])
     assert.throws(() => task(args))
 })
+
+test('headless plugin returns a result when a gateway requests two extra calls after 15', async (t) => {
+  let requests = 0
+  const server = createServer(async (req, res) => {
+    let body = ''
+    for await (const part of req) body += part
+    const request = JSON.parse(body)
+    requests++
+    assert.equal(request.tool_choice, requests === 1 ? 'required' : undefined)
+    if (requests >= 2) assert.equal(request.tools, undefined)
+    const count = requests === 1 ? 15 : requests === 2 ? 2 : 0
+    // Deliberately invalid input keeps this protocol test offline.
+    const message = count
+      ? {
+          content: null,
+          tool_calls: Array.from({ length: count }, (_, i) => ({
+            id: requests + '-' + i,
+            type: 'function',
+            function: { name: 'web_search', arguments: '{}' },
+          })),
+        }
+      : { content: 'No verified data' }
+    if (requests === 3) {
+      const denied = request.messages.filter(
+        (m: { role: string; content: string }) =>
+          m.role === 'tool' && m.content.includes('budget exhausted'),
+      )
+      assert.deepEqual(
+        denied.map((m: { tool_call_id: string }) => m.tool_call_id),
+        ['2-0', '2-1'],
+      )
+    }
+    res.end(JSON.stringify({ choices: [{ message }] }))
+  })
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
+  t.after(() => {
+    server.close()
+  })
+  const addr = server.address()
+  assert.ok(addr && typeof addr === 'object')
+  const args = [
+    '--baseurl',
+    'http://127.0.0.1:' + addr.port + '/v1',
+    '--key',
+    'demo-test-key',
+    'prompt',
+    'Research the topic.',
+  ]
+  const linux = process.platform === 'linux'
+  const { stdout, stderr } = await promisify(execFile)(
+    linux ? resolve('bin/schagent') : process.execPath,
+    linux ? args : ['--import', 'tsx', 'src/plugin.ts', 'harness-bench', ...args],
+    {
+      env: {
+        ...process.env,
+        HTTP_PROXY: '',
+        HTTPS_PROXY: '',
+        HARNESS_BENCH_MODEL: 'mock',
+        SERPER_API_KEY: '',
+      },
+      timeout: 15000,
+    },
+  )
+  assert.equal(requests, 3)
+  assert.equal(stderr, '')
+  const result = JSON.parse(stdout.trim().slice(11, -12))
+  assert.equal(result.answer, 'No verified data')
+  const trace = readFileSync(result.trace, 'utf8')
+  assert.doesNotMatch(trace, /demo-test-key/)
+  assert.equal(trace.split('budget exhausted').length - 1, 2)
+})
 test('escaped result tags and redacted tool arguments', () => {
   const data = packageAnswer(
     '</hb_result> sample',

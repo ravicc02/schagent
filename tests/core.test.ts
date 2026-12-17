@@ -76,6 +76,51 @@ test('model cannot request tools past final step', async () => {
   await assert.rejects(agent.ask('test'), /budget/)
   assert.equal(agent.journal.history().length, 0)
 })
+test('after 15 calls, reject both extra requests and let the model finish once', async () => {
+  let executed = 0
+  let requests = 0
+  const agent = new Agent({
+    calls: 15,
+    steps: 15,
+    tools: [{ ...tool, execute: async () => ++executed }],
+    model: async (messages, tools) => {
+      requests++
+      if (requests <= 5) {
+        assert.equal(tools.length, 1)
+        return {
+          text: '',
+          calls: Array.from({ length: 3 }, (_, n) => {
+            const id = String(requests * 3 + n)
+            return { ...call, id, args: JSON.stringify({ id }) }
+          }),
+        }
+      }
+      assert.deepEqual(tools, [])
+      if (requests === 6) return { text: '', calls: [call, { ...call, id: 'second' }] }
+      const denied = messages.filter(
+        (m) => m.role === 'tool' && m.text.includes('budget exhausted'),
+      )
+      assert.equal(denied.length, 2)
+      assert.equal(messages.at(-1)?.role, 'system')
+      return { text: 'existing evidence', calls: [] }
+    },
+  })
+  assert.equal(await agent.ask('test'), 'existing evidence')
+  assert.equal(executed, 15)
+  assert.equal(requests, 7)
+  assert.equal(agent.journal.turns.get(1)?.state, 'done')
+})
+test('a model cannot keep retrying tools once the budget is spent', async () => {
+  let requests = 0
+  const agent = new Agent({
+    tools: [tool],
+    calls: 1,
+    model: async () => ({ text: '', calls: [{ ...call, id: String(++requests) }] }),
+  })
+  await assert.rejects(agent.ask('repeat'), /budget/)
+  assert.equal(requests, 3)
+  assert.equal(agent.journal.history().length, 0)
+})
 test('abort drops incomplete turn and next turn can run', async () => {
   const agent = new Agent({
     model: async (_m, _t, signal) =>
