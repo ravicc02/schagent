@@ -3,7 +3,7 @@ import { isIP } from 'node:net'
 import ip from 'ipaddr.js'
 import robots from 'robots-parser'
 import { Agent, fetch } from 'undici'
-import { PublicError } from '../core/session.js'
+import { PublicError } from '../../core/session.js'
 
 const bot = 'Schagent'
 const rules = new Map<string, { expires: number; policy: ReturnType<typeof robots> }>()

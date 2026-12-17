@@ -1,9 +1,9 @@
 import { mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { type Entry, PublicError } from '../core/session.js'
+import { type Entry, PublicError } from '../../core/session.js'
 
-export function task(argv: string[]) {
+export function task(argv: readonly string[]) {
   const [flag, endpoint, token, key, command, prompt] = argv
   if (
     argv.length !== 6 ||

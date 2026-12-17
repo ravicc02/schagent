@@ -1,7 +1,10 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { check, publicIp } from '../src/web/http.js'
-import { extract, unpack, web } from '../src/web/actions.js'
+import { check, publicIp } from '../src/tool/web_fetch/http.js'
+import { Scope } from '../src/core/engine.js'
+import { webTools } from '../src/tool/index.js'
+import { extract } from '../src/tool/web_fetch/extract.js'
+import { unpack } from '../src/tool/web_search/index.js'
 import { Archive, summarize } from '../src/news/archive.js'
 import { discover, sources } from '../src/news/feeds.js'
 
@@ -20,7 +23,7 @@ test('public DNS addresses and news domains checked separately', () => {
   assert.throws(() => check(new URL('https://example.com/'), ['news.example.com']))
 })
 test('Web scope exposes two actions and search fails closed without config', async () => {
-  const tools = web('')
+  const tools = new Scope().register(...webTools(''))
   assert.deepEqual(
     tools.catalog().map((a) => a.name),
     ['web_search', 'web_fetch'],

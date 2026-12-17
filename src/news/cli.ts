@@ -1,5 +1,5 @@
 import { command } from './archive.js'
-import { load } from '../setup.js'
+import { load } from '../env.js'
 import { PublicError } from '../core/session.js'
 load()
 const stop = new AbortController()

@@ -1,14 +1,6 @@
-import { readFileSync } from 'node:fs'
-import { fetch, ProxyAgent, type Dispatcher } from 'undici'
+import { fetch, type Dispatcher } from 'undici'
 import { z } from 'zod'
 import { PublicError, type Model, type Message } from './core/session.js'
-
-export function inspection() {
-  const uri = process.env.HTTPS_PROXY || process.env.HTTP_PROXY
-  if (!uri) return
-  const file = process.env.NODE_EXTRA_CA_CERTS || process.env.SSL_CERT_FILE
-  return new ProxyAgent({ uri, requestTls: file ? { ca: readFileSync(file) } : undefined })
-}
 
 export function wire(msg: Message) {
   const { role, text: content } = msg
@@ -48,7 +40,13 @@ const output = z.object({
     )
     .nullish(),
 })
-export function chat(base: string, key: string, model?: string, dispatcher?: Dispatcher): Model {
+export function chat(
+  base: string,
+  key: string,
+  model?: string,
+  dispatcher?: Dispatcher,
+  options: { requireFirstTool?: boolean } = {},
+): Model {
   const url = base.replace(/\/+$/, '')
   const headers = { authorization: 'Bearer ' + key, 'content-type': 'application/json' }
   return async (messages, actions, signal) => {
@@ -72,15 +70,23 @@ export function chat(base: string, key: string, model?: string, dispatcher?: Dis
     const tools = actions.length
       ? actions.map((def) => ({ type: 'function', function: def }))
       : undefined
-    const body = JSON.stringify({ model, stream: false, messages: messages.map(wire), tools })
-    const result = await fetch(url + '/chat/completions', {
-      method: 'POST',
-      headers,
-      body,
-      dispatcher,
-      signal,
-      redirect: 'error',
-    })
+    const payload = { model, stream: false, messages: messages.map(wire), tools }
+    const required = options.requireFirstTool && tools && messages.at(-1)?.role === 'user'
+    const send = (force: boolean) =>
+      fetch(url + '/chat/completions', {
+        method: 'POST',
+        headers,
+        body: JSON.stringify(force ? { ...payload, tool_choice: 'required' } : payload),
+        dispatcher,
+        signal,
+        redirect: 'error',
+      })
+    let result = await send(Boolean(required))
+    // Some compatible endpoints only accept automatic tool selection.
+    if (required && [400, 422].includes(result.status)) {
+      await result.body?.cancel()
+      result = await send(false)
+    }
     if (!result.ok) {
       await result.body?.cancel()
       throw new PublicError('Model HTTP ' + result.status)

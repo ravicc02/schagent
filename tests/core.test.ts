@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { Fleet, Researcher, Scope } from '../src/core/engine.js'
+import { Fleet, Agent, Scope } from '../src/core/engine.js'
 import { type Model } from '../src/core/session.js'
 import { wire } from '../src/model.js'
 const done = { text: 'ok', calls: [] }
@@ -24,7 +24,7 @@ test('scope snapshots and lifecycle', async () => {
   assert.equal(fleet.size, 0)
 })
 test('serial inbox preserves completed history across model switch', async () => {
-  const agent = new Researcher({ model: answer })
+  const agent = new Agent({ model: answer })
   await Promise.all([agent.ask('one'), agent.ask('two')])
   await agent.idle()
   agent.useModel(async (messages) => {
@@ -43,7 +43,7 @@ test('serial inbox preserves completed history across model switch', async () =>
 test('batched calls return tool results with correct ids and bounded execution', async () => {
   let times = 0
   const scope = new Scope().register({ ...tool, execute: async () => ++times })
-  const agent = new Researcher({
+  const agent = new Agent({
     scope,
     calls: 1,
     model: async (messages, actions) => {
@@ -68,7 +68,7 @@ test('duplicate requests, unknown actions and malformed input are recoverable', 
   assert.match((await invoke({ ...call, args: '{' })).text, /Invalid/)
 })
 test('model cannot request tools past final step', async () => {
-  const agent = new Researcher({
+  const agent = new Agent({
     steps: 1,
     scope: new Scope().register(tool),
     model: async () => ({ text: '', calls: [call] }),
@@ -77,7 +77,7 @@ test('model cannot request tools past final step', async () => {
   assert.equal(agent.journal.history().length, 0)
 })
 test('abort drops incomplete turn and next turn can run', async () => {
-  const agent = new Researcher({
+  const agent = new Agent({
     model: async (_m, _t, signal) =>
       new Promise((_, reject) => signal.addEventListener('abort', () => reject(signal.reason))),
   })
@@ -91,8 +91,8 @@ test('abort drops incomplete turn and next turn can run', async () => {
   assert.equal(await agent.ask('next'), 'ok')
 })
 test('review runs once without tools and returns corrected text', async () => {
-  const agent = new Researcher({
-    review: true,
+  const agent = new Agent({
+    reviewPrompt: 'Check the answer',
     scope: new Scope().register(tool),
     model: async (messages, actions) => {
       if (messages.length === 1) return { text: '', calls: [call] }

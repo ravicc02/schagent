@@ -10,6 +10,7 @@
   "scripts": {
     "dev": "tsx src/cli.ts",
     "start": "tsx src/cli.ts",
+    "plugin": "tsx src/plugin.ts",
     "tui": "tsx src/console.tsx",
     "news": "tsx src/news/cli.ts",
     "test": "node scripts/test.mjs",

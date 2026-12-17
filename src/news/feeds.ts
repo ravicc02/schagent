@@ -1,6 +1,6 @@
 import { XMLParser } from 'fast-xml-parser'
 import { parseHTML } from 'linkedom'
-import { check } from '../web/http.js'
+import { check } from '../tool/web_fetch/http.js'
 
 export type Feed = {
   id: string

@@ -1,9 +1,26 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { Attachments, Questions, assemble } from '../src/core/context.js'
-import { anthropic, convert } from '../src/anthropic.js'
+import { Scope } from '../src/core/engine.js'
 import { discover, sources } from '../src/news/feeds.js'
-import { web } from '../src/web/actions.js'
+import { webSearch } from '../src/tool/web_search/index.js'
+
+test('time filters narrow searches and invalid ranges fail before sending', async () => {
+  const sent: string[] = []
+  const tool = webSearch('demo', async (_url, init) => {
+    sent.push(JSON.parse(String(init.body)).q)
+    return Response.json({ organic: [] })
+  })
+  const signal = new AbortController().signal
+  const query = { query: 'statistics', after: '2024-01-01', before: '2024-02-01' }
+  await tool.execute(query, signal)
+  await assert.rejects(
+    tool.execute({ ...query, after: query.before }, signal),
+    /Invalid date range/,
+  )
+  await assert.rejects(tool.execute({ ...query, before: '2024-02-31' }, signal))
+  assert.deepEqual(sent, ['statistics after:2024-01-01 before:2024-02-01'])
+})
 
 test('attachment validation and access isolation', () => {
   const files = new Attachments(5)
@@ -42,34 +59,15 @@ test('HTML news discovery checks source host', () => {
   assert.equal(rows.length, 1)
   assert.equal(rows[0].title, 'Hello')
 })
-test('Messages protocol keeps adjacent tool results together', async () => {
-  const call = { name: 'fn', id: 'c', args: '{}' }
-  const result = { role: 'tool' as const, text: '42', started: 1, call }
-  const { system, messages } = convert([
-    { role: 'system', text: 'policy' },
-    { role: 'assistant', text: '', calls: [call] },
-    result,
-    result,
-  ])
-  assert.equal(system, 'policy')
-  assert.equal(messages[1].content.length, 2)
-  const model = anthropic('https://example.com/v1', 'demo', 'model', async (url: string) => {
-    assert.equal(url, 'https://example.com/v1/messages')
-    return Response.json({ content: [{ type: 'tool_use', name: 'fn', id: 'c', input: {} }] })
-  })
-  assert.deepEqual(
-    (await model([{ role: 'user', text: 'test' }], [], new AbortController().signal)).calls,
-    [call],
-  )
-})
 test('Serper site filter, per-session cache and API boundary', async () => {
   let requests = 0
-  const scope = web('demo', async (url: string, init: RequestInit) => {
+  const search = webSearch('demo', async (url: string, init: RequestInit) => {
     assert.equal(url, 'https://google.serper.dev/search')
     assert.equal(JSON.parse(String(init.body)).q, 'test site:example.com')
     requests++
     return Response.json({ organic: [] })
   })
+  const scope = new Scope().register(search)
   const call = {
     name: 'web_search',
     id: 'c',

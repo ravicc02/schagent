@@ -6,7 +6,41 @@ import { promisify } from 'node:util'
 import { readFileSync, mkdtempSync } from 'node:fs'
 import { isAbsolute, resolve, join } from 'node:path'
 import { tmpdir } from 'node:os'
-import { task, packageAnswer } from '../src/bench/protocol.js'
+import { task, packageAnswer } from '../src/plugins/harness-bench/protocol.js'
+import { chat } from '../src/model.js'
+
+test('only initial benchmark text requests require tools, with auto fallback on unsupported gateways', async (t) => {
+  const choices: unknown[] = []
+  const server = createServer(async (req, res) => {
+    let data = ''
+    for await (const part of req) data += part
+    choices.push(JSON.parse(data).tool_choice)
+    if (choices.length === 1) {
+      res.writeHead(422)
+      res.end()
+      return
+    }
+    res.end(JSON.stringify({ choices: [{ message: { content: 'ok' } }] }))
+  })
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
+  t.after(() => {
+    server.close()
+  })
+  const addr = server.address()
+  assert.ok(addr && typeof addr === 'object')
+  const base = 'http://127.0.0.1:' + addr.port
+  const required = chat(base, 'demo', 'mock', undefined, { requireFirstTool: true })
+  const tools = [{ name: 'sample', description: 'test', parameters: {} }]
+  const signal = new AbortController().signal
+  await required([{ role: 'user', text: 'check' }], tools, signal)
+  await required(
+    [{ role: 'tool', text: 'data', started: 1, call: { id: '1', name: 'sample', args: '{}' } }],
+    tools,
+    signal,
+  )
+  await chat(base, 'demo', 'mock')([{ role: 'user', text: 'check' }], tools, signal)
+  assert.deepEqual(choices, ['required', undefined, undefined, undefined])
+})
 
 test('reject malformed command lines', () => {
   for (const args of [
@@ -49,8 +83,12 @@ test('headless process uses supplied endpoint, credentials and image, writes val
     for await (const chunk of req) body += chunk
     const { stream, messages, model, tools } = JSON.parse(body)
     assert.equal(model, 'vision')
+    assert.equal(JSON.parse(body).tool_choice, undefined)
     assert.equal(stream, false)
-    assert.equal(tools.length, 2)
+    assert.deepEqual(
+      tools.map((tool: { function: { name: string } }) => tool.function.name),
+      ['web_search', 'web_fetch'],
+    )
     assert.equal(messages[1].content[0].text, prompt)
     assert.equal(messages[1].content[1].type, 'image_url')
     res.end(JSON.stringify({ choices: [{ message: { content: '42' } }] }))
@@ -70,10 +108,17 @@ test('headless process uses supplied endpoint, credentials and image, writes val
     const linux = process.platform === 'linux'
     const { stdout, stderr } = await promisify(execFile)(
       linux ? resolve('bin/schagent') : process.execPath,
-      linux ? args : ['--import', 'tsx', 'src/bench/main.ts', ...args],
+      linux ? args : ['--import', 'tsx', 'src/plugin.ts', 'harness-bench', ...args],
       {
         cwd: linux ? mkdtempSync(join(tmpdir(), 'empty-')) : process.cwd(),
-        env: { ...process.env, HTTP_PROXY: '', HTTPS_PROXY: '', HARNESS_BENCH_MODEL: '' },
+        env: {
+          ...process.env,
+          HTTP_PROXY: '',
+          HTTPS_PROXY: '',
+          HARNESS_BENCH_MODEL: '',
+          AGENT_TOOLS: 'none',
+          NEWS_AGENT_MODEL: 'local-only',
+        },
         timeout: 15000,
       },
     )

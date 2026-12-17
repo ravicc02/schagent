@@ -1,4 +1,4 @@
 #!/usr/bin/env bash
 set -eu
 cd "$(dirname "$0")/.."
-exec node --import tsx src/bench/main.ts "$@"
+exec node --import tsx src/plugin.ts harness-bench "$@"

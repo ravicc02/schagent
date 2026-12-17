@@ -39,21 +39,25 @@ export class Scope {
       if (!action) throw new PublicError('Unknown tool')
       const input = JSON.parse(call.args)
       const key = call.name + JSON.stringify(input)
-      if (seen.has(key)) throw new PublicError('Already returned. Try a different source or query.')
+      if (seen.has(key))
+        throw new PublicError('Already returned. Use the previous result or change the arguments.')
       text = JSON.stringify(await action.execute(input, signal))
       seen.add(key)
     } catch (error) {
       signal.throwIfAborted()
       text = JSON.stringify({
         error:
-          error instanceof PublicError ? error.message : 'Invalid arguments or network failure',
+          error instanceof PublicError
+            ? error.message
+            : 'Invalid arguments or tool execution failed',
       })
     }
     return { role: 'tool', text, started, call }
   }
 }
 
-type Settings = {
+export type AgentOptions = {
+  tools?: readonly Action[]
   model: Model
   scope?: Scope
   instructions?: Section[]
@@ -62,16 +66,16 @@ type Settings = {
   calls?: number
   ms?: number
   observe?: (e: Entry) => void
-  review?: boolean
+  reviewPrompt?: string
 }
-export class Researcher {
+export class Agent {
   readonly journal: Journal
   readonly scope: Scope
   #tail = Promise.resolve()
   #current?: AbortController
   #closed = false
-  constructor(private settings: Settings) {
-    this.scope = new Scope(settings.scope)
+  constructor(private settings: AgentOptions) {
+    this.scope = new Scope(settings.scope).register(...(settings.tools ?? []))
     this.journal = new Journal(settings.observe)
   }
   ask(text: string) {
@@ -97,7 +101,14 @@ export class Researcher {
   }
   private async drive(text: string) {
     if (this.#closed || !text.trim()) throw new PublicError('Closed session or empty input')
-    const { steps = 14, calls = 16, ms = 150000, model, instructions = [], review } = this.settings
+    const {
+      steps = 14,
+      calls = 16,
+      ms = 150000,
+      model,
+      instructions = [],
+      reviewPrompt,
+    } = this.settings
     const turn = this.journal.turns.size + 1
     const deadline = Date.now() + ms
     this.#current = new AbortController()
@@ -136,11 +147,11 @@ export class Researcher {
         record({ ...response, role: 'assistant' })
         if (!response.calls.length) {
           if (!response.text.trim()) throw new PublicError('Empty model response')
-          if (review && seen.size && step < steps && deadline - Date.now() > 20000) {
+          if (reviewPrompt && seen.size && step < steps && deadline - Date.now() > 20000) {
             step++
             record({
               role: 'system',
-              text: 'Review the draft against all evidence, dates, units and constraints. Correct supported errors only. Output the requested final answer alone.',
+              text: reviewPrompt,
             })
             try {
               const checked = await model(history, [], signal)
@@ -172,10 +183,10 @@ export class Researcher {
     }
   }
 }
-export class Fleet extends Map<string, Researcher> {
-  open(id: string, settings: Settings) {
+export class Fleet extends Map<string, Agent> {
+  open(id: string, settings: AgentOptions) {
     if (this.has(id)) throw new PublicError('Session already exists')
-    const agent = new Researcher(settings)
+    const agent = new Agent(settings)
     this.set(id, agent)
     return agent
   }

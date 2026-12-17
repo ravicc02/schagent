@@ -11,7 +11,7 @@ const help =
 const env = process.env
 function Desk() {
   const { exit } = useApp()
-  const [model, select] = useState(env.NEWS_AGENT_MODEL || env.ANTHROPIC_MODEL)
+  const [model, select] = useState(env.NEWS_AGENT_MODEL)
   const [line, edit] = useState('')
   const [status, update] = useState('')
   const [log, setLog] = useState<string[]>([])
@@ -111,7 +111,13 @@ function Desk() {
         <Text bold color="cyan">
           ◈ SCHAGENT
         </Text>
-        <Text dimColor>{model || '自动'} · Serper</Text>
+        <Text dimColor>
+          {model || '自动'} ·{' '}
+          {agent.scope
+            .catalog()
+            .map((tool) => tool.name)
+            .join(' · ') || '纯对话'}
+        </Text>
       </Box>
       {log.length ? (
         log.map((s, i) => (
@@ -121,11 +127,9 @@ function Desk() {
         ))
       ) : (
         <Box flexDirection="column">
-          <Text bold>检索网页，或浏览已采集的新闻</Text>
+          <Text bold>输入问题，或浏览已采集的新闻</Text>
           <Text dimColor>{help}</Text>
-          {!env.NEWS_AGENT_API_KEY && !env.ANTHROPIC_AUTH_TOKEN && !env.ANTHROPIC_API_KEY && (
-            <Text color="yellow">对话需配置 NEWS_AGENT_API_KEY</Text>
-          )}
+          {!env.NEWS_AGENT_API_KEY && <Text color="yellow">对话需配置 NEWS_AGENT_API_KEY</Text>}
         </Box>
       )}
       {status && <Text color="yellow">{status} · Esc 取消</Text>}
