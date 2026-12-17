@@ -2,7 +2,6 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { Attachments, Questions, assemble } from '../src/core/context.js'
 import { Scope } from '../src/core/engine.js'
-import { discover, sources } from '../src/news/feeds.js'
 import { webSearch } from '../src/tool/web_search/index.js'
 
 test('time filters narrow searches and invalid ranges fail before sending', async () => {
@@ -41,8 +40,8 @@ test('reply and cancellation complete a question exactly once', async () => {
     }),
     stop = new AbortController()
   const result = box.ask('topic?', stop.signal)
-  assert.ok(box.reply(key, 'news'))
-  assert.equal(await result, 'news')
+  assert.ok(box.reply(key, 'topic'))
+  assert.equal(await result, 'topic')
   assert.ok(!box.reply(key, 'later'))
   const cancelled = box.ask('second?', stop.signal)
   stop.abort()
@@ -51,14 +50,6 @@ test('reply and cancellation complete a question exactly once', async () => {
 })
 test('instruction order and runtime variables', () =>
   assert.equal(assemble(['a', (v) => v.turn], { turn: '2' }), 'a\n2'))
-test('HTML news discovery checks source host', () => {
-  const rows = discover(
-    '<html><main><h2><a href="/a">Hello</a></h2><h2><a href="https://example.com/">external</a></h2></main></html>',
-    sources[0],
-  )
-  assert.equal(rows.length, 1)
-  assert.equal(rows[0].title, 'Hello')
-})
 test('Serper site filter, per-session cache and API boundary', async () => {
   let requests = 0
   const search = webSearch('demo', async (url: string, init: RequestInit) => {

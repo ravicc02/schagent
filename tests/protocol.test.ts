@@ -188,7 +188,7 @@ test('headless process uses supplied endpoint, credentials and image, writes val
           HTTPS_PROXY: '',
           HARNESS_BENCH_MODEL: '',
           AGENT_TOOLS: 'none',
-          NEWS_AGENT_MODEL: 'local-only',
+          AGENT_MODEL: 'local-only',
         },
         timeout: 15000,
       },

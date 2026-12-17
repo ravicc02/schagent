@@ -27,9 +27,7 @@ try {
       },
     ]
   })
-  console.log(
-    JSON.stringify({ model: process.env.NEWS_AGENT_MODEL, hello, answer, calls }, null, 2),
-  )
+  console.log(JSON.stringify({ model: process.env.AGENT_MODEL, hello, answer, calls }, null, 2))
   assert.ok(calls.some((c) => c.name === 'web_search' && c.first))
   assert.ok(
     calls.some((c) => c.name === 'web_fetch' && c.status === 200 && c.title === 'Example Domain'),
